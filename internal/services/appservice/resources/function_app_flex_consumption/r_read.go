@@ -214,7 +214,15 @@ func (m *FunctionAppFlexConsumptionModel) unpackFunctionAppFlexConsumptionSettin
 			m.SiteConfig[0].AppInsightsConnectionString = v
 
 		case "AzureWebJobsStorage":
-			_, m.StorageAccessKey = helpers.ParseWebJobsStorageString(v)
+			if m.StorageAuthType == string(webapps.AuthenticationTypeStorageAccountConnectionString) {
+				_, m.StorageAccessKey = helpers.ParseWebJobsStorageString(v)
+			} else {
+				// Identity-based deployment storage (SystemAssigned or
+				// UserAssigned identity): a legacy shared-key literal is not
+				// provider-managed here, so surface it in app_settings to
+				// allow drift detection and reconciliation.
+				appSettings[k] = v
+			}
 
 		case "WEBSITE_HEALTHCHECK_MAXPINGFAILURES":
 			i, _ := strconv.Atoi(v)

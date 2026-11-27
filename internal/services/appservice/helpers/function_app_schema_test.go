@@ -13,6 +13,59 @@ import (
 	"github.com/hashicorp/terraform-provider-azurerm/internal/services/appservice/helpers"
 )
 
+func TestExpandFlexConsumptionStorageAppSettings(t *testing.T) {
+	const connectionString = "DefaultEndpointsProtocol=https;AccountName=example;AccountKey=key;EndpointSuffix=core.windows.net"
+
+	cases := []struct {
+		name                      string
+		storageUsesMSI            bool
+		storageStringFlex         string
+		storageConnStringForFCApp string
+		expected                  []webapps.NameValuePair
+	}{
+		{
+			name:              "identity-based auth writes no legacy AzureWebJobsStorage",
+			storageUsesMSI:    true,
+			storageStringFlex: connectionString,
+		},
+		{
+			name:                      "connection string auth writes the legacy app settings",
+			storageUsesMSI:            false,
+			storageStringFlex:         connectionString,
+			storageConnStringForFCApp: "DEPLOYMENT_STORAGE_CONNECTION_STRING",
+			expected: []webapps.NameValuePair{
+				{
+					Name:  pointer.To("AzureWebJobsStorage"),
+					Value: pointer.To(connectionString),
+				},
+				{
+					Name:  pointer.To("DEPLOYMENT_STORAGE_CONNECTION_STRING"),
+					Value: pointer.To(connectionString),
+				},
+			},
+		},
+		{
+			name:           "no connection string writes nothing",
+			storageUsesMSI: false,
+		},
+	}
+
+	for _, v := range cases {
+		t.Run(v.name, func(t *testing.T) {
+			actual := helpers.ExpandFlexConsumptionStorageAppSettings(nil, v.storageUsesMSI, v.storageStringFlex, v.storageConnStringForFCApp)
+			if len(actual) != len(v.expected) {
+				t.Fatalf("expected %d app settings, got %d: %+v", len(v.expected), len(actual), actual)
+			}
+			sort.Slice(actual, func(i, j int) bool {
+				return *actual[i].Name < *actual[j].Name
+			})
+			if !reflect.DeepEqual(actual, v.expected) {
+				t.Fatalf("expected %+v, got %+v", v.expected, actual)
+			}
+		})
+	}
+}
+
 func TestMergeUserAppSettings(t *testing.T) {
 	cases := []struct {
 		service  []webapps.NameValuePair

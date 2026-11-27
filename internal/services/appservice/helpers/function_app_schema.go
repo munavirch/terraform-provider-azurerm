@@ -2071,6 +2071,25 @@ func ExpandSiteConfigLinuxFunctionApp(siteConfig []SiteConfigLinuxFunctionApp, e
 	return expanded, nil
 }
 
+// ExpandFlexConsumptionStorageAppSettings appends the deployment storage
+// related app settings to the given list. When the deployment storage uses
+// identity-based authentication (storageUsesMSI), no legacy shared-key
+// AzureWebJobsStorage connection string is written: the host resolves the
+// connection from the AzureWebJobsStorage__* settings instead, and a legacy
+// literal (with an empty access key when none is configured) breaks function
+// app host startup.
+func ExpandFlexConsumptionStorageAppSettings(appSettings []webapps.NameValuePair, storageUsesMSI bool, storageStringFlex string, storageConnStringForFCApp string) []webapps.NameValuePair {
+	if storageUsesMSI || storageStringFlex == "" {
+		return appSettings
+	}
+
+	appSettings = UpdateOrAppendAppSettings(appSettings, "AzureWebJobsStorage", storageStringFlex, false)
+	if storageConnStringForFCApp != "" {
+		appSettings = UpdateOrAppendAppSettings(appSettings, storageConnStringForFCApp, storageStringFlex, false)
+	}
+	return appSettings
+}
+
 func ExpandSiteConfigFunctionFlexConsumptionApp(siteConfigFlexConsumption []SiteConfigFunctionAppFlexConsumption, existing *webapps.SiteConfig, metadata sdk.ResourceMetaData, storageUsesMSI bool, storageStringFlex string, storageConnStringForFCApp string) (*webapps.SiteConfig, error) {
 	if len(siteConfigFlexConsumption) == 0 {
 		return nil, nil
@@ -2087,12 +2106,7 @@ func ExpandSiteConfigFunctionFlexConsumptionApp(siteConfigFlexConsumption []Site
 		appSettings = *existing.AppSettings
 	}
 
-	if storageStringFlex != "" {
-		appSettings = UpdateOrAppendAppSettings(appSettings, "AzureWebJobsStorage", storageStringFlex, false)
-		if storageConnStringForFCApp != "" {
-			appSettings = UpdateOrAppendAppSettings(appSettings, storageConnStringForFCApp, storageStringFlex, false)
-		}
-	}
+	appSettings = ExpandFlexConsumptionStorageAppSettings(appSettings, storageUsesMSI, storageStringFlex, storageConnStringForFCApp)
 
 	FlexConsumptionSiteConfig := siteConfigFlexConsumption[0]
 

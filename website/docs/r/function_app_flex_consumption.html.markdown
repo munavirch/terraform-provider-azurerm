@@ -93,7 +93,9 @@ The following arguments are supported:
 
 * `app_settings` - (Optional) A map of key-value pairs for [App Settings](https://docs.microsoft.com/azure/azure-functions/functions-app-settings) and custom values.
 
-~> **Note:** For storage related settings, please use related properties that are available such as `storage_access_key`, terraform will assign the value to keys such as `WEBSITE_CONTENTAZUREFILECONNECTIONSTRING`, `AzureWebJobsStorage` in app_setting.
+~> **Note:** For storage related settings, please use related properties that are available such as `storage_access_key`. When `storage_authentication_type` is set to `StorageAccountConnectionString`, terraform will assign the value of `storage_access_key` to the `AzureWebJobsStorage` and `DEPLOYMENT_STORAGE_CONNECTION_STRING` app settings.
+
+~> **Note:** When `storage_authentication_type` is set to `SystemAssignedIdentity` or `UserAssignedIdentity`, terraform will not create any `AzureWebJobsStorage` app setting. If the Function App requires identity-based storage connection settings, supply them via `app_settings`, for example `AzureWebJobsStorage__accountName`, `AzureWebJobsStorage__credential` (`managedidentity`) and `AzureWebJobsStorage__clientId` (only needed for a user-assigned identity). Refer to the [Azure docs](https://learn.microsoft.com/azure/azure-functions/functions-identity-based-connections) for further details.
 
 ~> **Note:** For application insight related settings, please use `application_insights_connection_string` and `application_insights_key`, terraform will assign the value to the key `APPINSIGHTS_INSTRUMENTATIONKEY` and `APPLICATIONINSIGHTS_CONNECTION_STRING` in app setting.
 
@@ -130,6 +132,8 @@ The following arguments are supported:
 * `storage_user_assigned_identity_id` - (Optional) The user assigned Managed Identity to access the storage account. Conflicts with `storage_access_key`.
 
 ~> **Note:** The `storage_user_assigned_identity_id` must be specified when `storage_authentication_type` is set to `UserAssignedIdentity`.
+
+~> **Note:** Unlike `StorageAccountConnectionString`, identity-based storage authentication does not create the `AzureWebJobsStorage` app setting. If the runtime requires identity-based host storage connection settings on the app, configure them via `app_settings`.
 
 * `always_ready` - (Optional) One or more `always_ready` blocks as defined below.
 
